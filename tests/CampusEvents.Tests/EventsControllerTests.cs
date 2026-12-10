@@ -40,7 +40,9 @@ public class EventsControllerTests
 		var httpContext = new DefaultHttpContext();
 		httpContext.Request.QueryString = new QueryString(queryString);
 
-		var controller = new EventsController(NullLogger<EventsController>.Instance, context, clock)
+		// This direct-action fixture exercises anonymous catalog methods only; UserManager is unused here.
+		// Organizer actions are exercised through real Identity HTTP hosts in OrganizerEventHttpTests.
+		var controller = new EventsController(NullLogger<EventsController>.Instance, context, clock, null!)
 		{
 			ControllerContext = new ControllerContext
 			{
