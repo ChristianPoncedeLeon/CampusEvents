@@ -67,7 +67,7 @@ Deployment paths selected: **manual** (first release) and **hybrid** (GitHub Act
 | --- | --- |
 | Date | 2026-12-10 |
 | Branch / baseline | `lesson-10` from `main` at `a1adac2` (PR #1 merge). Baseline before changes: 109/109 passed (6 m 32 s) |
-| Automated result after Lesson 10 changes | **117 discovered / 117 executed / 117 passed / 0 failed / 0 skipped** (6 m 54 s; `.SQLEXPRESS` via `CEMS_TEST_SQLSERVER`); build 0 warnings, 0 errors; 0 fixture databases left behind |
+| Automated result after Lesson 10 changes | **117 discovered / 117 executed / 117 passed / 0 failed / 0 skipped** (6 m 54 s; `.\SQLEXPRESS` via `CEMS_TEST_SQLSERVER`); build 0 warnings, 0 errors; 0 fixture databases left behind |
 | Local production rehearsal | Idempotent script, runtime-user permissions, `bootstrap-administrator` and a Production smoke test on a disposable database: see [Production-Readiness](docs/Production-Readiness.md#lesson-10--local-production-rehearsal-2026-12-10) |
 | Azure deployment | **NOT EXECUTED**: the student is enrolling in Azure for Students |
 
