@@ -1,6 +1,6 @@
-# Project 1 — CEMS traceability and acceptance evidence
+# CEMS Requirements Traceability Matrix (RTM) — Project 1 acceptance evidence
 
-Acceptance baseline: approved Project 1 SRS v1.4.0 (including CR-005), `AC-001`–`AC-013`. Operational controls that the SRS does not number are kept separately in [Production-Readiness.md](Production-Readiness.md).
+Acceptance baseline: approved Project 1 SRS v1.4.0 (including CR-005), `AC-001`–`AC-013`. Operational controls that the SRS does not number are kept separately in [Production-Readiness.md](docs/Production-Readiness.md).
 
 ## Requirement status legend
 
@@ -17,13 +17,13 @@ Pending procedures go in the verification/evidence field, and their observed res
 
 | Lesson | Record | Date / environment | Automated result at the time | Commit |
 | --- | --- | --- | --- | --- |
-| 1–2 | [traceability.md](traceability.md) | 2026-11-24, `.\SQLEXPRESS`, net10.0 | 25/25 | `0b4647b` (realigned on lesson-04) |
-| 3 | [lesson-03-traceability.md](lesson-03-traceability.md) | as recorded | as recorded | `2d59123` |
-| 4 | [lesson-04-traceability.md](lesson-04-traceability.md) | as recorded | as recorded | `0b4647b` |
-| 5 | [lesson-05-traceability.md](lesson-05-traceability.md) | 2026-12-10 | 36/36 | `02a3e4f` |
-| 6 | [lesson-06-traceability.md](lesson-06-traceability.md) | 2026-12-10 | 56/56 | `37f0265` |
-| 7 | [lesson-07-traceability.md](lesson-07-traceability.md) (includes the manual SQL lock-gate demo: Register waited 6.5 s behind a held `UPDLOCK, HOLDLOCK`, then succeeded; final 2 Registrations / Capacity 2) | 2026-12-10 | 69/69 | `61a9da6` |
-| 8 | [lesson-08-traceability.md](lesson-08-traceability.md) | 2026-12-10 | 90/90 | `975345a` |
+| 1–2 | [traceability.md](docs/traceability.md) | 2026-11-24, `.\SQLEXPRESS`, net10.0 | 25/25 | `0b4647b` (realigned on lesson-04) |
+| 3 | [lesson-03-traceability.md](docs/lesson-03-traceability.md) | as recorded | as recorded | `2d59123` |
+| 4 | [lesson-04-traceability.md](docs/lesson-04-traceability.md) | as recorded | as recorded | `0b4647b` |
+| 5 | [lesson-05-traceability.md](docs/lesson-05-traceability.md) | 2026-12-10 | 36/36 | `02a3e4f` |
+| 6 | [lesson-06-traceability.md](docs/lesson-06-traceability.md) | 2026-12-10 | 56/56 | `37f0265` |
+| 7 | [lesson-07-traceability.md](docs/lesson-07-traceability.md) (includes the manual SQL lock-gate demo: Register waited 6.5 s behind a held `UPDLOCK, HOLDLOCK`, then succeeded; final 2 Registrations / Capacity 2) | 2026-12-10 | 69/69 | `61a9da6` |
+| 8 | [lesson-08-traceability.md](docs/lesson-08-traceability.md) | 2026-12-10 | 90/90 | `975345a` |
 
 These files are kept unchanged. The Lesson 9 rows below are new records and do not replace them.
 

@@ -15,7 +15,7 @@ CEMS is a server-rendered ASP.NET Core MVC/Razor application with ASP.NET Core I
 | `src/CampusEvents/` | MVC application (Controllers, Data, Migrations, Models, Security, Services, ViewModels, Views, `wwwroot`) |
 | `tests/CampusEvents.Tests/` | Relational (SQL Server), authenticated HTTP, concurrency and diagnostics tests |
 | `.github/workflows/cems-ci.yml` | GitHub Actions CI: restore, Release build, SQL Server tests, publish, ZIP and SHA-256 |
-| `docs/Project1-Traceability.md` | SRS requirement and acceptance evidence (consolidated; per-lesson records in `docs/lesson-0N-traceability.md`) |
+| `RTM.md` | SRS requirement and acceptance evidence (consolidated; per-lesson records in `docs/lesson-0N-traceability.md`) |
 | `docs/Production-Readiness.md` | Operational control register: configuration, privileges, keys, data, logging, dependencies, recovery |
 | `docs/Operations-SOP.md` | Deployment standard operating procedure (go/no-go, migration gate, verification, rollback decision) |
 | `docs/Recovery-and-Incident-Response.md` | Outage/restore runbook and compromised-Administrator incident playbook |
@@ -92,7 +92,7 @@ dotnet test .\tests\CampusEvents.Tests\CampusEvents.Tests.csproj
 - **Rate limiting.** Login and account-creation POSTs are rate-limited. Excess requests receive HTTP 429 with `Retry-After`. Identity lockout is deliberately not enabled (`lockoutOnFailure: false`); see Production-Readiness, OPS-ACCOUNT.
 - **Logging.** HTTP logging records only the method, path, status and duration. Privileged actions emit bounded security events (actor and target IDs, outcome, trace ID) without rosters or credentials.
 
-Browser, accessibility, security, concurrency and performance checks, with their evidence, are in [docs/Project1-Traceability.md](docs/Project1-Traceability.md).
+Browser, accessibility, security, concurrency and performance checks, with their evidence, are in [RTM.md](RTM.md).
 
 ## Release and deployment
 

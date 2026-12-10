@@ -1,6 +1,6 @@
 # CEMS — Production-Readiness Register (Lesson 9)
 
-This register records operating decisions and evidence that the SRS does not number. It sits **next to**, not inside, the SRS acceptance record in [Project1-Traceability.md](Project1-Traceability.md). No new SRS identifiers are invented here.
+This register records operating decisions and evidence that the SRS does not number. It sits **next to**, not inside, the SRS acceptance record in [RTM.md](../RTM.md). No new SRS identifiers are invented here.
 
 - **Control status values:** `VERIFIED`, `NOT VERIFIED`, `INCONCLUSIVE`, `NOT APPLICABLE`, `BLOCKED—HOST NOT SPECIFIED`, `BLOCKED—POLICY UNDECIDED`.
 - **Evidence context:** 2026-12-10, Windows 11 developer workstation, .NET SDK 10.0.402, `net10.0`, SQL Server 2025 Express (17.0.1165.4) at `.\SQLEXPRESS`.
@@ -151,7 +151,7 @@ Evidence: `SecurityEvents_RecordBoundedServerResolvedMetadata_WithoutRosterOrSec
 | Finding before | `Microsoft.AspNetCore.Identity.EntityFrameworkCore` 10.0.13 and transitive `Microsoft.Extensions.Identity.Core` 10.0.13: **GHSA-47j5-f64q-w7xc / CVE-2026-136581, moderate, ASP.NET Core denial of service**, affected `>= 10.0.0, < 10.0.16` (build warning NU1902 since Lesson 4) |
 | Decision | Patch within the same 10.0 line. `Microsoft.AspNetCore.Identity.EntityFrameworkCore`, `Microsoft.EntityFrameworkCore.SqlServer`, `Microsoft.EntityFrameworkCore.Design` and test `Microsoft.AspNetCore.Mvc.Testing` go 10.0.13 → 10.0.16; local tool `dotnet-ef` → 10.0.16. The Lesson 4 direct pin `System.Security.Cryptography.Pkcs` 9.0.21 was removed: EF Core SqlServer 10.0.16 now requires Pkcs ≥ 10.0.13 (the pin caused NU1605), and it resolves to 10.0.13 |
 | Finding after | `dotnet list <project> package --vulnerable --include-transitive`: "no vulnerable packages" for both projects; build 0 warnings |
-| Re-test | Full suite after the upgrade (see Project1-Traceability, AC-010) |
+| Re-test | Full suite after the upgrade (see RTM.md, AC-010) |
 | Not upgraded (reviewed) | 11.0.x packages (major line change, not required); `Microsoft.NET.Test.Sdk` 17.14.2 / `xunit.runner.visualstudio` 3.1.5 (patch updates, no advisory; deferred to avoid churn). Next review: Lesson 10 pre-deployment |
 | Tracked release inputs | `git ls-files`: no secrets, dumps, publish output or exports; `artifacts/` and `publish/` are ignored |
 | Local artifact | `dotnet publish -c Release` → `artifacts/CampusEvents-Release` (67 files) → `tar` → `artifacts/CampusEvents-Release.tar`, 83,912,192 bytes, **SHA-256 `d89fff7550bcc70487a1df4ba3b2b3f97a576bcbbe9bc01c0f4df27351f021d3`** (`certutil -hashfile … SHA256`). Built from the Lesson 9 working tree whose code is committed as "Lesson 09: Implemented and Verified"; the commit adds only documentation beyond the published code. A first publish (digest `8fb09d61…`) was superseded after the static-asset fix below. The publish output includes `appsettings.Development.json` (logging levels only, no secrets); it is inert under `Production` |

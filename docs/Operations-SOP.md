@@ -2,7 +2,7 @@
 
 Scope: planned, approved promotion of a CEMS Release artifact and its reviewed EF Core migrations to an approved host. Lesson 10 supplies the host-specific commands (Azure for Students). This SOP is the go/no-go and verification frame that wraps them. Never put secret values into this document, the change record, a terminal screenshot or a commit.
 
-Related: [Production-Readiness.md](Production-Readiness.md) (controls, owners, decisions) · [Recovery-and-Incident-Response.md](Recovery-and-Incident-Response.md) (outage, restore, incident) · [Project1-Traceability.md](Project1-Traceability.md) (SRS evidence).
+Related: [Production-Readiness.md](Production-Readiness.md) (controls, owners, decisions) · [Recovery-and-Incident-Response.md](Recovery-and-Incident-Response.md) (outage, restore, incident) · [RTM.md](../RTM.md) (SRS evidence).
 
 ## Roles
 
