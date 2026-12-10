@@ -90,6 +90,14 @@ builder.Services.AddHttpLogging(options =>
 
 var app = builder.Build();
 
+// Lesson 10: operator-run production Administrator bootstrap (no HTTP endpoint). Runs and exits
+// before the web pipeline starts; see Security/AdministratorBootstrap.cs and docs/Operations-SOP.md.
+if (AdministratorBootstrap.IsRequested(args))
+{
+	var bootstrapLogger = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("CampusEvents.AdministratorBootstrap");
+	return await AdministratorBootstrap.RunAsync(app.Services, app.Configuration, bootstrapLogger);
+}
+
 // Before the exception handler and rate limiter so the final 500/429 status is observed.
 // No forwarded-header processing is configured; a host-approved trusted proxy would go before this.
 app.UseHttpLogging();
@@ -122,6 +130,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.Run();
+return 0;
 
 // Allows the existing integration-test project to host the real application.
 public partial class Program { }
