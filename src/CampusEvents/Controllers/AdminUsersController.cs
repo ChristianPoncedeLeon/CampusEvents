@@ -1,5 +1,6 @@
 using CampusEvents.Models;
 using CampusEvents.Security;
+using CampusEvents.Services;
 using CampusEvents.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
@@ -12,10 +13,12 @@ namespace CampusEvents.Controllers;
 public class AdminUsersController : Controller
 {
 	private readonly UserManager<ApplicationUser> _userManager;
+	private readonly ILogger<AdminUsersController> _logger;
 
-	public AdminUsersController(UserManager<ApplicationUser> userManager)
+	public AdminUsersController(UserManager<ApplicationUser> userManager, ILogger<AdminUsersController> logger)
 	{
 		_userManager = userManager;
+		_logger = logger;
 	}
 
 	[HttpGet]
@@ -57,10 +60,14 @@ public class AdminUsersController : Controller
 
 		if (!result.Succeeded)
 		{
+			SecurityEvents.Record(_logger, "OrganizerGrant", _userManager.GetUserId(User), "User", user.Id,
+				"Failed", HttpContext.TraceIdentifier);
 			TempData["ErrorMessage"] = "Organizer access could not be granted.";
 			return RedirectToAction(nameof(Index));
 		}
 
+		SecurityEvents.Record(_logger, "OrganizerGrant", _userManager.GetUserId(User), "User", user.Id,
+			"Succeeded", HttpContext.TraceIdentifier);
 		TempData["StatusMessage"] = $"Organizer access was granted to {user.DisplayName}.";
 
 		return RedirectToAction(nameof(Index));
@@ -87,10 +94,14 @@ public class AdminUsersController : Controller
 
 		if (!result.Succeeded)
 		{
+			SecurityEvents.Record(_logger, "OrganizerRemove", _userManager.GetUserId(User), "User", user.Id,
+				"Failed", HttpContext.TraceIdentifier);
 			TempData["ErrorMessage"] = "Organizer access could not be removed.";
 			return RedirectToAction(nameof(Index));
 		}
 
+		SecurityEvents.Record(_logger, "OrganizerRemove", _userManager.GetUserId(User), "User", user.Id,
+			"Succeeded", HttpContext.TraceIdentifier);
 		TempData["StatusMessage"] = $"Organizer access was removed from {user.DisplayName}.";
 
 		return RedirectToAction(nameof(Index));

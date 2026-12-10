@@ -12,12 +12,14 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Time.Testing;
 using Xunit;
 
 namespace CampusEvents.Tests;
 
-public class OrganizerEventHttpTests
+public partial class OrganizerEventHttpTests
 {
 	private const string OwnerEmail = "owner@example.test";
 	private const string OtherEmail = "other@example.test";
@@ -32,12 +34,31 @@ public class OrganizerEventHttpTests
 		return clock;
 	}
 
-	private static WebApplicationFactory<Program> CreateHost(IsolatedSqlServerDatabase database, FakeTimeProvider clock)
+	private static WebApplicationFactory<Program> CreateHost(IsolatedSqlServerDatabase database, FakeTimeProvider clock,
+		IReadOnlyDictionary<string, string?>? settings = null, CapturingLoggerProvider? logs = null)
 	{
 		return new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
 		{
 			builder.UseEnvironment("Testing");
 			builder.UseSetting("ConnectionStrings:DefaultConnection", database.ConnectionString);
+
+			// Lesson 9: each host owns its limiter. General workflow tests sign in many times, so they
+			// receive a generous account-form budget; the limiter tests pass small explicit values.
+			builder.UseSetting("RateLimiting:AccountPost:PermitLimit", "1000");
+			builder.UseSetting("RateLimiting:AccountPost:WindowSeconds", "60");
+			builder.UseSetting("Logging:LogLevel:Microsoft.AspNetCore.HttpLogging.HttpLoggingMiddleware", "Information");
+			foreach (var setting in settings ?? new Dictionary<string, string?>())
+			{
+				builder.UseSetting(setting.Key, setting.Value);
+			}
+			if (logs is not null)
+			{
+				builder.ConfigureLogging(logging =>
+				{
+					logging.AddProvider(logs);
+					logging.AddFilter<CapturingLoggerProvider>(null, LogLevel.Information);
+				});
+			}
 
 			// Resolve the application content root for the integration-test host.
 			string solutionRoot = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", ".."));
@@ -53,6 +74,10 @@ public class OrganizerEventHttpTests
 				services.AddDbContext<ApplicationDbContext>(options => options.UseSqlServer(database.ConnectionString));
 				services.RemoveAll<TimeProvider>();
 				services.AddSingleton<TimeProvider>(clock);
+
+				// Test-only: a simulated client address and a controlled fault endpoint.
+				services.AddTransient<IStartupFilter, TestRemoteAddressStartupFilter>();
+				services.AddControllersWithViews().AddApplicationPart(typeof(TestOnlyFaultController).Assembly);
 			});
 		});
 	}

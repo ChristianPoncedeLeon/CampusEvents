@@ -1,8 +1,13 @@
 using CampusEvents.Data;
 using CampusEvents.Models;
+using CampusEvents.Security;
 using CampusEvents.Services;
+using Microsoft.AspNetCore.HttpLogging;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -34,7 +39,60 @@ builder.Services.ConfigureApplicationCookie(options =>
 
 builder.Services.AddScoped<RegistrationService>();
 
+// Lesson 9: bounded abuse prevention for the two anonymous account-form POSTs.
+builder.Services.Configure<AccountRateLimitOptions>(builder.Configuration.GetSection(AccountRateLimitOptions.SectionName));
+builder.Services.AddRateLimiter(options =>
+{
+	options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+	options.AddPolicy(AccountRateLimitOptions.PolicyName, context =>
+	{
+		// Options are resolved per request so the host's final configuration (including test hosts) applies.
+		var budget = context.RequestServices.GetRequiredService<IOptions<AccountRateLimitOptions>>().Value;
+
+		// Path gives Login and account creation separate budgets. The remote address comes from the
+		// connection only; client-supplied X-Forwarded-For is never trusted here.
+		return RateLimitPartition.GetFixedWindowLimiter(
+			partitionKey: $"{context.Request.Path.Value?.ToLowerInvariant()}:{context.Connection.RemoteIpAddress?.ToString() ?? "unknown"}",
+			factory: _ => new FixedWindowRateLimiterOptions
+			{
+				PermitLimit = budget.PermitLimit,
+				Window = TimeSpan.FromSeconds(budget.WindowSeconds),
+				QueueLimit = 0,
+				AutoReplenishment = true
+			});
+	});
+
+	options.OnRejected = async (context, cancellationToken) =>
+	{
+		context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+		if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+		{
+			context.HttpContext.Response.Headers["Retry-After"] =
+				Math.Max(1, (int)Math.Ceiling(retryAfter.TotalSeconds)).ToString();
+		}
+		await context.HttpContext.Response.WriteAsync(
+			"Too many attempts. Please try again later.", cancellationToken);
+	};
+});
+
+// Lesson 9: metadata-only HTTP logging. The explicit allowlist excludes query strings, headers,
+// cookies, request/response bodies, form fields and passwords.
+builder.Services.AddHttpLogging(options =>
+{
+	options.LoggingFields =
+		HttpLoggingFields.RequestMethod |
+		HttpLoggingFields.RequestPath |
+		HttpLoggingFields.ResponseStatusCode |
+		HttpLoggingFields.Duration;
+	options.CombineLogs = true;
+});
+
 var app = builder.Build();
+
+// Before the exception handler and rate limiter so the final 500/429 status is observed.
+// No forwarded-header processing is configured; a host-approved trusted proxy would go before this.
+app.UseHttpLogging();
 
 if (!app.Environment.IsDevelopment())
 {
@@ -43,8 +101,11 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
-app.UseStaticFiles();
+// Lesson 9 static-asset review: UseStaticFiles() was removed. It served wwwroot files ahead of the
+// MapStaticAssets() endpoints, bypassing their precompressed (br/gzip) and cache-header delivery.
+// Every wwwroot file is a build-discovered asset, so no additional file-serving requirement remains.
 app.UseRouting();
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 

@@ -1,6 +1,7 @@
 using CampusEvents.Data;
 using CampusEvents.Models;
 using CampusEvents.Security;
+using CampusEvents.Services;
 using CampusEvents.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
@@ -215,12 +216,22 @@ public class EventsController : Controller
 			.AsNoTracking()
 			.Where(eventItem => eventItem.Id == id &&
 				(eventItem.OrganizerId == organizer.Id || hasAdministratorAccess))
-			.Select(eventItem => new { eventItem.Id, eventItem.Title, eventItem.Capacity })
+			.Select(eventItem => new { eventItem.Id, eventItem.Title, eventItem.Capacity, eventItem.OrganizerId })
 			.SingleOrDefaultAsync();
 
 		if (eventInfo is null)
 		{
+			// One safe category for missing and foreign Events: the log does not disclose which.
+			SecurityEvents.Record(_logger, "RosterRead", organizer.Id, "Event", id.ToString(),
+				"DeniedOrMissing", HttpContext.TraceIdentifier);
 			return EventNotFound();
+		}
+
+		if (eventInfo.OrganizerId != organizer.Id)
+		{
+			// The UC-006 dual-role exception is the only path that reaches a foreign roster.
+			SecurityEvents.Record(_logger, "ForeignRosterRead", organizer.Id, "Event", eventInfo.Id.ToString(),
+				"Succeeded", HttpContext.TraceIdentifier);
 		}
 
 		var participants = await _context.Registrations
@@ -429,30 +440,34 @@ public class EventsController : Controller
 			return Challenge();
 		}
 
-		var eventItem = await _context.Events
-			.FirstOrDefaultAsync(item => item.Id == id && item.OrganizerId == organizer.Id);
+		// Lesson 9: decide on the locked, current Event row so a concurrent Edit cannot slip a
+		// start-time or status change between this read and the update.
+		await using var transaction = await _context.Database.BeginTransactionAsync();
+		var eventItem = await EventWriteLock.LoadAsync(_context, id);
 
-		if (eventItem is null)
+		if (eventItem is null || eventItem.OrganizerId != organizer.Id)
 		{
+			await transaction.RollbackAsync();
 			return EventNotFound();
 		}
 
 		if (eventItem.Status != EventStatus.Draft)
 		{
+			await transaction.RollbackAsync();
 			TempData["ErrorMessage"] = "Only a Draft Event can be published.";
 			return RedirectToAction(nameof(Manage));
 		}
 
-		var now = _timeProvider.GetLocalNow().DateTime;
-
-		if (eventItem.StartDateTime <= now)
+		if (eventItem.StartDateTime <= _timeProvider.GetLocalNow().DateTime)
 		{
+			await transaction.RollbackAsync();
 			TempData["ErrorMessage"] = "A Draft Event can be published only before its start date and time.";
 			return RedirectToAction(nameof(Manage));
 		}
 
 		eventItem.Status = EventStatus.Published;
 		await _context.SaveChangesAsync();
+		await transaction.CommitAsync();
 		TempData["StatusMessage"] = $"{eventItem.Title} was published.";
 
 		return RedirectToAction(nameof(Manage));
@@ -470,30 +485,34 @@ public class EventsController : Controller
 			return Challenge();
 		}
 
-		var eventItem = await _context.Events
-			.FirstOrDefaultAsync(item => item.Id == id && item.OrganizerId == organizer.Id);
+		// UC-005 stays owner-scoped: the owner check runs after the lock, and dual-role accounts
+		// receive no cross-owner Organizer cancellation.
+		await using var transaction = await _context.Database.BeginTransactionAsync();
+		var eventItem = await EventWriteLock.LoadAsync(_context, id);
 
-		if (eventItem is null)
+		if (eventItem is null || eventItem.OrganizerId != organizer.Id)
 		{
+			await transaction.RollbackAsync();
 			return EventNotFound();
 		}
 
 		if (eventItem.Status != EventStatus.Published)
 		{
+			await transaction.RollbackAsync();
 			TempData["ErrorMessage"] = "Only a Published Event can be cancelled.";
 			return RedirectToAction(nameof(Manage));
 		}
 
-		var now = _timeProvider.GetLocalNow().DateTime;
-
-		if (eventItem.StartDateTime <= now)
+		if (eventItem.StartDateTime <= _timeProvider.GetLocalNow().DateTime)
 		{
+			await transaction.RollbackAsync();
 			TempData["ErrorMessage"] = "A Published Event can be cancelled only before it starts.";
 			return RedirectToAction(nameof(Manage));
 		}
 
 		eventItem.Status = EventStatus.Cancelled;
 		await _context.SaveChangesAsync();
+		await transaction.CommitAsync();
 		TempData["StatusMessage"] = $"{eventItem.Title} was cancelled.";
 
 		return RedirectToAction(nameof(Manage));
@@ -571,14 +590,12 @@ public class EventsController : Controller
 		return RedirectToAction(nameof(Manage));
 	}
 
-	// Loads an owned Event under an update lock; the caller supplies the transaction.
-	private Task<Event?> LoadOwnedEventForUpdateAsync(int id, string organizerId)
+	// Loads an Event under the shared update lock, then applies the trusted owner check.
+	// The caller supplies the transaction.
+	private async Task<Event?> LoadOwnedEventForUpdateAsync(int id, string organizerId)
 	{
-		return _context.Events.FromSqlInterpolated($@"
-				SELECT *
-				FROM [Events] WITH (UPDLOCK, HOLDLOCK)
-				WHERE [Id] = {id}
-				  AND [OrganizerId] = {organizerId}").SingleOrDefaultAsync();
+		var eventItem = await EventWriteLock.LoadAsync(_context, id);
+		return eventItem?.OrganizerId == organizerId ? eventItem : null;
 	}
 
 	private async Task PopulateCategoryOptionsAsync(EventInputModel model)
