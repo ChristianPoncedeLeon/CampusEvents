@@ -46,5 +46,5 @@ A binary rollback restores code, not rows. It is safe only when the previous art
 | Item | Value |
 | --- | --- |
 | Local Release artifact | `artifacts/CampusEvents-Release.tar` (generated, not committed), 83,912,192 bytes, SHA-256 `d89fff7550bcc70487a1df4ba3b2b3f97a576bcbbe9bc01c0f4df27351f021d3`, built 2026-12-10 from the code in commit "Lesson 09: Implemented and Verified". Details: [Production-Readiness.md](Production-Readiness.md#ops-supply--dependency-advisories-and-release-provenance) |
-| CI Release artifact | `cems-release-<commit>` / `cems-release.zip`. The digest appears in the CI step summary. PENDING: CI has not run, because the workflow triggers on pull requests to `main` |
+| CI Release artifact | `cems-release-0d64e549d30d6e3c47e2eaac71b831672e49c3a1` / `cems-release.zip`, SHA-256 `097CA203681C26F658A61F6C76862F0BF16DA942FF842080ECD4A65F99CB8D70`, from [CEMS CI run 48640031427](https://github.com/ChristianPoncedeLeon/CampusEvents/actions/runs/48640031427) (PR #1, head `ef4e174`, tests 109/109). The artifact expires 2026-12-24, so re-run CI or promote before then. This is the artifact to approve in SOP stage 1 for Lesson 10 |
 | Target host, URL, migration head after deployment, smoke results | PENDING — LESSON 10 |
