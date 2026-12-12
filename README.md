@@ -131,7 +131,7 @@ certutil -hashfile .\artifacts\CampusEvents-Release.tar SHA256
 
 ### Azure deployment (Lesson 10)
 
-Hosting: **Azure App Service (Windows, .NET 10, Free F1)** with **Azure SQL Database (free offer)**. [docs/Operations-SOP.md](docs/Operations-SOP.md#azure-for-students-procedure-lesson-10) has the complete procedure: resource group, free SQL database, restrictive firewall, reviewed idempotent migration script, runtime-only SQL user, Web App, app settings, Administrator bootstrap, manual first release, and Deployment Center OIDC for CD. In short:
+Hosting: **Azure App Service (Windows, .NET 10, Free F1, West US 3)** with **Azure SQL Database (Basic tier, South Central US, about 4.90 USD/month from the Azure for Students credit)**. The live URL is the Web App's secure unique **Default domain**. [docs/Operations-SOP.md](docs/Operations-SOP.md#azure-for-students-procedure-lesson-10) has the complete procedure: resource group, Basic SQL database, restrictive firewall, reviewed idempotent migration script, runtime-only SQL user, Web App, app settings, Administrator bootstrap, manual first release, and Deployment Center OIDC for CD. In short:
 
 | App Service setting | Value |
 | --- | --- |

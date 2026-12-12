@@ -62,6 +62,7 @@ jobs:
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
       - name: Deploy the tested ZIP to Windows App Service
+        id: deploy
         uses: azure/webapps-deploy@v3
         with:
           app-name: ${{ vars.AZURE_WEBAPP_NAME }}
@@ -69,13 +70,19 @@ jobs:
 
       - name: Verify live HTTPS catalog responds with the catalog page
         shell: bash
+        env:
+          # The app's real default hostname as reported by App Service. New apps use a secure unique
+          # hostname (<name>-<hash>.<region>-01.azurewebsites.net), so the URL is not derived from the name.
+          WEBAPP_URL: ${{ steps.deploy.outputs.webapp-url }}
         run: |
           set -euo pipefail
-          url="https://${{ vars.AZURE_WEBAPP_NAME }}.azurewebsites.net/Events"
-          # F1 cold starts and a paused free Azure SQL database can take a while to wake up.
+          base="${WEBAPP_URL%/}"
+          base="https://${base#*://}"
+          url="$base/Events"
+          # Allow for an app restart after deployment before the catalog answers.
           curl --fail --show-error --silent --location \
             --retry 8 --retry-delay 15 --retry-all-errors --max-time 60 \
             "$url" --output catalog.html
           grep -q "Upcoming Campus Events" catalog.html
-          echo "Live deployed URL: https://${{ vars.AZURE_WEBAPP_NAME }}.azurewebsites.net" >> "$GITHUB_STEP_SUMMARY"
+          echo "Live deployed URL: $base" >> "$GITHUB_STEP_SUMMARY"
           echo "Deployed commit: $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"

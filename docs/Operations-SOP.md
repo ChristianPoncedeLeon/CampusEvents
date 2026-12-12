@@ -55,35 +55,38 @@ This section is the host-specific part of stages 2–4 for the approved environm
 
 Rules for every step:
 - Confirm the **subscription name is "Azure for Students"** (not "Starter") on every create wizard.
-- Confirm the final **Review + create** summary says **Free F1** (Web App) and **Free offer** (SQL).
-- Stop if any charge appears.
+- Confirm the final **Review + create** summary says **Free F1** (Web App) and **Basic, 5 DTU, about 4.90 USD/month** (SQL).
+- Stop if any other charge appears (for example Defender for SQL, zone redundancy or a vCore tier).
 - Never show connection strings, passwords or subscription IDs on screen while recording.
 
 ### Decisions and inventory (fill in names, never secret values)
 
 | Item | Decision / value |
 | --- | --- |
-| Subscription | Azure for Students (full offer). Status: PENDING ENROLLMENT |
-| Region (Web App and SQL in the same region) | PENDING |
-| Budget alerts | $5 and $10 (warnings only, not a cap) |
-| Resource group | `rg-cems-<alias>` — PENDING |
-| SQL logical server / database | `<sql-server>.database.windows.net` / `cemsdb`, General Purpose serverless **free offer**, auto-pause when the free allowance is exhausted |
-| SQL principals | SQL administrator (bootstrap and migrations only; never in app settings) · `cems_runtime` contained user (`db_datareader` + `db_datawriter` only) |
-| Web App / plan | `cems-<alias>-<suffix>`, **Windows**, runtime stack **.NET 10 (LTS)** (CEMS targets `net10.0`, so .NET 11 is not used), plan **Free F1**, HTTPS Only on |
+| Subscription | Azure for Students (100 USD credit). Status: active |
+| Regions | SQL: **South Central US**. Web App: **West US 3**. The subscription has an F1 limit of 0 in South Central US and a Basic B1 limit of 0 in every region (automatic quota increase for B1 rejected; support request opened), so the Web App runs in the nearest region with F1 quota. Cross-region cost is negligible; each query adds roughly 20–30 ms |
+| Budget alerts | $10 and $50 (warnings only, not a cap) |
+| Resource group | `rg-cems-cponce` |
+| SQL logical server / database | `cems-cponce.database.windows.net` / `cemsdb`, **Basic** (DTU, 5 DTU, 2 GB, about 4.90 USD/month from the student credit), locally-redundant backups, Defender for SQL off. The free serverless offer was not used: the course requires the Basic tier |
+| SQL principals | SQL administrator, login kept out of the repo (bootstrap and migrations only; never in app settings) · `cems_runtime` contained user (`db_datareader` + `db_datawriter` only) |
+| Web App / plan | `cems-cponce-01`, **Windows**, runtime stack **.NET 10 (LTS)** (CEMS targets `net10.0`, so .NET 11 is not used), plan **Free F1** (no Always On, so the first request after idle is slow), HTTPS Only on. **Secure unique default hostname** is on (the portal no longer offers to disable it), so the live URL is the Web App's **Default domain**, not `<name>.azurewebsites.net`. If B1 quota is granted later, **Scale up** to Basic B1 with no redeploy |
+| Cost control | Delete the resource group `rg-cems-cponce` after the course is graded |
 | Application time zone (OPS-TIME) | `WEBSITE_TIME_ZONE = SA Western Standard Time` (Atlantic Standard Time, UTC−04, no DST: Puerto Rico) |
 | Data Protection key ring | App Service (Windows) persists it automatically under `%HOME%\ASP.NET\DataProtection-Keys`, shared storage that survives restarts and redeploys. Verify a login survives a restart (stage 4) |
 | Production Administrator | Created with the `bootstrap-administrator` command (below); never with Development `SeedAccounts:*` |
 
-### Step A — Resource group and free Azure SQL database (portal)
+### Step A — Resource group and Basic Azure SQL database (portal)
 
 1. **Resource groups → Create**: the subscription, `rg-cems-<alias>`, the approved region.
 2. **SQL databases → Create**:
    - database `cemsdb` in that resource group; **Server → Create new** with a globally unique name, the same region and **SQL authentication**;
    - an admin login that is not `sa`, with a strong private password;
-   - **Compute + storage**: apply the **Free offer** (General Purpose serverless, 100,000 vCore-seconds / 32 GB) and choose **Auto-pause the database until next month**. If no free offer is shown, **stop**;
-   - **Networking**: Public endpoint, **Selected networks**, **Add current client IPv4**. Leave "Allow Azure services…" **off**;
+   - answer **No** to the free-offer prompt. **Compute + storage → Configure database → Service tier: Basic** (DTU-based, 5 DTU, 2 GB). The default (General Purpose serverless) is billed by usage, so do not keep it;
+   - **Backup storage redundancy**: locally-redundant;
+   - **Networking**: Public endpoint, **Add current client IPv4 = Yes**. Leave "Allow Azure services…" **off**;
+   - **Security**: Microsoft Defender for SQL **Not now**;
    - **Additional settings**: blank database (no sample).
-3. Record the server FQDN and the free-offer choice in the inventory above.
+3. Check that **Review + create** shows **Basic** and about 4.90 USD/month. Record the server FQDN in the inventory above.
 
 ### Step B — Reviewed schema (migration operator)
 
@@ -127,13 +130,14 @@ Rules for every step:
 
 ### Step D — Web App on Free F1 (portal)
 
-1. **App Services → Create → Web App** with these settings:
-   - Publish **Code**, runtime stack **.NET 10 (LTS)**, OS **Windows**, the same region;
+1. Check **Quotas → App Service** first. A limit of `0 of 0` for a SKU in a region means creation fails with "Operation cannot be completed without additional quota".
+2. **App Services → Create → Web App** with these settings:
+   - Publish **Code**, runtime stack **.NET 10 (LTS)**, OS **Windows**, the SQL region if it has F1 quota, otherwise the nearest region that does;
    - **App Service plan → Create new → Free F1**;
-   - Application Insights **off**.
-2. Check that **Review + create** shows Free F1, then create.
-3. **Settings → Configuration → General settings**: **HTTPS Only = On**, minimum TLS 1.2, FTP state **Disabled**.
-4. **Settings → Environment variables → App settings**: add the three settings below, then **Apply**. The app restarts.
+   - zone redundancy **Disabled**; Application Insights **off**; basic authentication **Disabled**; continuous deployment off (Step G).
+3. Check that **Review + create** shows Free F1, then create. Copy the **Default domain** from the Overview page.
+4. **Settings → Configuration → General settings**: **HTTPS Only = On**, minimum TLS 1.2, FTP state **Disabled**, SCM and FTP basic auth publishing credentials **off**.
+5. **Settings → Environment variables → App settings**: add the three settings below, then **Apply**. The app restarts.
 
 | Name | Value |
 | --- | --- |
@@ -141,8 +145,8 @@ Rules for every step:
 | `ConnectionStrings__DefaultConnection` | `Server=tcp:<sql-server>.database.windows.net,1433;Initial Catalog=cemsdb;User ID=cems_runtime;Password=<runtime-password>;Encrypt=True;TrustServerCertificate=False;Connection Timeout=60;` (entered privately) |
 | `WEBSITE_TIME_ZONE` | `SA Western Standard Time` |
 
-   Do **not** add `SeedAccounts:*`, `AdministratorBootstrap:*` or the SQL administrator credential. Connection Timeout is 60 s because the free database can be auto-paused, and resuming takes time.
-5. **Properties → Outbound IP addresses**: on the SQL server go to **Networking → Firewall rules** and add one rule per address (`webapp-out-1`, …). Re-check after any plan or region change.
+   Do **not** add `SeedAccounts:*`, `AdministratorBootstrap:*` or the SQL administrator credential. Write the password without quotes and avoid `;` `'` `"` `=` in it. Connection Timeout is 60 s to absorb F1 cold starts and the cross-region connection.
+6. **Properties → Outbound IP addresses**: on the SQL server go to **Networking → Firewall rules** and add one rule per address (`webapp-out-1`, …). Re-check after any plan or region change.
 
 ### Step E — Production Administrator bootstrap (operator, once)
 
@@ -187,7 +191,7 @@ Use the **CI-built** ZIP for the approved commit:
    az account show --output table
    az webapp deploy --resource-group rg-cems-<alias> --name <web-app> --src-path .\cems-release.zip --type zip
    ```
-4. Open `https://<web-app>.azurewebsites.net/Events`. On HTTP 500, check the following in order: firewall (outbound IPs), app settings names, schema present, runtime user. Do not redeploy blindly.
+4. Open `https://<default-domain>/Events` (the **Default domain** on the Web App Overview; new apps get a secure unique hostname such as `<web-app>-<hash>.<region>-01.azurewebsites.net`). On HTTP 500, check the following in order: firewall (outbound IPs), app settings names, schema present, runtime user. Do not redeploy blindly.
 
 ### Step G — Hybrid release (GitHub Actions, every later release)
 
@@ -211,7 +215,7 @@ Use the **CI-built** ZIP for the approved commit:
 | Manual release: commit, ZIP SHA-256, `az webapp deploy` result | PENDING |
 | Hybrid release: CEMS Azure Deploy run URL, deployed commit, digest, smoke test | PENDING |
 | Schema head after deployment | PENDING (expected `20261210191726_EnforceCategoryNameUniqueness`) |
-| Runtime-user permission evidence (Step C) | PENDING |
-| Administrator bootstrap outcome (Step E) | PENDING |
+| Runtime-user permission evidence (Step C) | 2026-12-11, `02-verify-runtime-user.sql` as the SQL administrator: roles `db_datareader`, `db_datawriter`; select/insert/update/delete = 1; create table, alter schema, manage users, db_owner = 0; schema head `20261210191726_EnforceCategoryNameUniqueness` (EF 10.0.16). The `cems_runtime` login was confirmed separately with `SELECT USER_NAME()` |
+| Administrator bootstrap outcome (Step E) | `Created`, exit code 0, user `a920ff72-3b49-4767-bbdd-69ace38b2a22`, 2026-12-12 01:03:18 UTC, as `operator-cli` through `cems_runtime` (no secrets in the log; parameters masked) |
 | Restart/redeploy persistence and login survival | PENDING |
 | Temporary firewall rules removed | PENDING |

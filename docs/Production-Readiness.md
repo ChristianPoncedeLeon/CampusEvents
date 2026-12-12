@@ -245,7 +245,7 @@ Limitation: the Development data set is small. A real rehearsal uses the host's 
 
 ## Lesson 10 — Azure host checks (to record on the live URL)
 
-These controls depend on the real host and cannot be proven locally. Each row stays **NOT VERIFIED** until it is observed on `https://<web-app>.azurewebsites.net`.
+These controls depend on the real host and cannot be proven locally. Each row stays **NOT VERIFIED** until it is observed on the Web App's default domain (`https://<web-app>-<hash>.<region>-01.azurewebsites.net`).
 
 | Control | Host check | Expected | Status |
 | --- | --- | --- | --- |
