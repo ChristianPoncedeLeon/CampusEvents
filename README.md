@@ -2,7 +2,7 @@
 
 CEMS is a server-rendered ASP.NET Core MVC/Razor application with ASP.NET Core Identity, EF Core, SQL Server, project-owned CSS and an xUnit test project (Course Project 1).
 
-**Live deployment:** PENDING. The Azure App Service URL is added here after the Lesson 10 deployment. Requirements evidence is in [RTM.md](RTM.md).
+**Live deployment:** <https://cems-cponce-01-eveec2ftasgdcrhk.westus3-01.azurewebsites.net> (Azure App Service, deployed automatically from `main` by GitHub Actions). The Free F1 plan sleeps when idle, so the first request can take 20–60 seconds. Requirements evidence is in [RTM.md](RTM.md).
 
 - **Visitors** browse Published upcoming Events with title/location search, a Category filter, and 10/25/50 page sizes.
 - **Participants** register for and cancel places.
