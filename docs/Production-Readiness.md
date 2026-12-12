@@ -249,16 +249,16 @@ These controls depend on the real host and cannot be proven locally. Each row st
 
 | Control | Host check | Expected | Status |
 | --- | --- | --- | --- |
-| OPS-SECRETS (TLS) | HTTP request to the site; response headers | HTTP → HTTPS redirect (HTTPS Only); `Strict-Transport-Security` present; Identity cookie `Secure; HttpOnly; SameSite=Lax` | NOT VERIFIED |
-| OPS-SECRETS (proxy) | Sign in and post a form | No redirect loop; antiforgery succeeds. App Service on Windows runs in-process behind IIS, which reports the original HTTPS scheme, so no `UseForwardedHeaders` is added | NOT VERIFIED |
+| OPS-SECRETS (TLS) | HTTP request to the site; response headers | HTTP → HTTPS redirect (HTTPS Only); `Strict-Transport-Security` present; Identity cookie `Secure; HttpOnly; SameSite=Lax` | **PARTIAL (2026-12-12, curl).** `http://…/Events` → 301 to `https://`; `Strict-Transport-Security: max-age=2592000`; minimum TLS 1.2 on the Web App and the SQL server. The Identity cookie was not captured on the host (needs a signed-in request). Observation: the antiforgery cookie is `HttpOnly; SameSite=Strict` **without `Secure`** (ASP.NET Core default policy). It is only ever sent over HTTPS here because of HTTPS Only and HSTS; setting `options.Cookie.SecurePolicy = CookieSecurePolicy.Always` in `AddAntiforgery` would make that explicit |
+| OPS-SECRETS (proxy) | Sign in and post a form | No redirect loop; antiforgery succeeds. App Service on Windows runs in-process behind IIS, which reports the original HTTPS scheme, so no `UseForwardedHeaders` is added | **VERIFIED (2026-12-12).** Every POST in the Step H walk-through (login, register, Category CRUD, grant, publish, register/cancel, admin cancel) succeeded without loops or antiforgery failures |
 | OPS-ACCOUNT (client address) | Six quick bad logins from one browser, then one from a second network (phone hotspot) | The 6th from the first network is 429; the second network is not throttled. If both are throttled, the app sees a shared proxy address, and the limiter must be revisited before grading | NOT VERIFIED |
-| OPS-SECRETS (key ring) | Sign in, restart the Web App, refresh | Still signed in | NOT VERIFIED |
-| OPS-PRIV | `deploy/sql/02-verify-runtime-user.sql` | Runtime user DML only; schema authority absent; app works under it | NOT VERIFIED |
+| OPS-SECRETS (key ring) | Sign in, restart the Web App, refresh | Still signed in | **VERIFIED (2026-12-12).** Restarted from the portal; the Administrator stayed signed in and the data remained |
+| OPS-PRIV | `deploy/sql/02-verify-runtime-user.sql` | Runtime user DML only; schema authority absent; app works under it | **VERIFIED (2026-12-11).** Roles `db_datareader`, `db_datawriter`; DML 1; CREATE TABLE, ALTER SCHEMA, ALTER ANY USER, db_owner 0; the live app runs under `cems_runtime` |
 | OPS-HTTP-LOG | App Service **Log stream** (temporary, filesystem application logging, turned off after the check) | Metadata-only entries; no connection string, password, cookie or email | NOT VERIFIED |
-| OPS-TIME | Event Details time and an exact-start attempt | Times in AST (UTC−04) | NOT VERIFIED |
-| OPS-BOOTSTRAP | SOP Step E exit code | `0` and outcome `Created` | NOT VERIFIED |
-| SQL network | SQL server **Networking** | Only the Web App outbound IPs (+ a temporary operator IP, removed afterwards); "Allow Azure services" off | NOT VERIFIED |
-| Cost | Cost Management after 24 h | $0.00 for F1 and the free SQL database | NOT VERIFIED |
+| OPS-TIME | Event Details time and an exact-start attempt | Times in AST (UTC−04) | NOT VERIFIED. `WEBSITE_TIME_ZONE = SA Western Standard Time` is set; the displayed times were not compared with AST during Step H |
+| OPS-BOOTSTRAP | SOP Step E exit code | `0` and outcome `Created` | **VERIFIED (2026-12-12).** Exit 0, `Created`, parameters masked in the log |
+| SQL network | SQL server **Networking** | Only the Web App outbound IPs (+ a temporary operator IP, removed afterwards); "Allow Azure services" off | **VERIFIED (2026-12-12).** Exactly `webapp-out-1` 4.236.44.87 and `webapp-out-2` 20.118.138.131, single addresses; no 0.0.0.0 rule. A first version used one range rule between the two IPs (about 270 million addresses); it was replaced. The operator IP rules were removed; `/Events` still 200 |
+| Cost | Cost Management after 24 h | $0.00 for F1; about 4.90 USD/month for the Basic SQL database, from the student credit | NOT VERIFIED (needs 24 h of billing data) |
 
 ## Lesson 10 — local production rehearsal (2026-12-10)
 
