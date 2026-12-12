@@ -200,7 +200,7 @@ Use the **CI-built** ZIP for the approved commit:
    - Authentication **User-assigned identity (OpenID Connect)**, not a publish profile;
    - Save.
 2. Azure commits its own generated workflow to `main`. That workflow deploys **without** the CEMS tests: **delete it** in a follow-up commit, keeping only `cems-ci.yml` and `cems-deploy-azure.yml`.
-3. **GitHub → Settings → Secrets and variables → Actions**: confirm the secrets `AZURE_CLIENT_ID`, `AZURE_TENANT_ID` and `AZURE_SUBSCRIPTION_ID`. There is **no** client secret and **no** publish profile. Then add the variable `AZURE_WEBAPP_NAME` = the Web App name.
+3. **GitHub → Settings → Secrets and variables → Actions**: Deployment Center creates secrets named `AZUREAPPSERVICE_CLIENTID_<hash>`, `AZUREAPPSERVICE_TENANTID_<hash>` and `AZUREAPPSERVICE_SUBSCRIPTIONID_<hash>`. `cems-deploy-azure.yml` reads `AZURE_CLIENT_ID`, `AZURE_TENANT_ID` and `AZURE_SUBSCRIPTION_ID`, so create those three with the user-assigned identity's **Client ID**, the tenant ID and the subscription ID (identifiers, not passwords), then delete the generated `AZUREAPPSERVICE_*` secrets. There is **no** client secret and **no** publish profile. Then add the variable `AZURE_WEBAPP_NAME` = the Web App name.
 4. Confirm the Azure federated credential trusts this repository's `main` branch with the subject format GitHub actually issues, and that its role is scoped to the Web App only.
 5. **Settings → Rules → Rulesets**: require the **CEMS CI / build-test-publish** check before merging to `main`.
 6. Release:
@@ -211,8 +211,9 @@ Use the **CI-built** ZIP for the approved commit:
 
 | Item | Value |
 | --- | --- |
-| Live URL | PENDING |
-| Manual release: commit, ZIP SHA-256, `az webapp deploy` result | PENDING |
+| Live URL | https://cems-cponce-01-eveec2ftasgdcrhk.westus3-01.azurewebsites.net (Running, HTTPS Only, Free F1) |
+| Manual release: commit, ZIP SHA-256, `az webapp deploy` result | Commit `01ee22b` (lesson-10), ZIP from [CEMS CI run 48912306780](https://github.com/ChristianPoncedeLeon/CampusEvents/actions/runs/48912306780) (117/117 tests), SHA-256 `154CB0488CC66B77717F202DAA3180E567C576A84E708C7B82173C85F3EFE168`, matched locally before deploying. `az webapp deploy --type zip` completed 2026-12-12 01:51:13 UTC, status Success. `/Events` rendered "Upcoming Campus Events" from `cemsdb`, and the bootstrapped Administrator logged in (Administrator badge shown) |
+| Deployment Center / OIDC setup (Step G) | 2026-12-12: source GitHub `main`, GitHub Actions, user-assigned identity `oidc-msi-9b28` with **Website Contributor scoped to `cems-cponce-01` only**. Federated credential subject `repo:ChristianPoncedeLeon@259725836/CampusEvents@1354870369:ref:refs/heads/main` (GitHub's immutable-ID format). The generated workflow's run [48919252201](https://github.com/ChristianPoncedeLeon/CampusEvents/actions/runs/48919252201) passed **Login to Azure**, which proves GitHub issues that subject. The generated workflow (deploys without tests) was removed from `main` in `5a86f91`. Secrets `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` and variable `AZURE_WEBAPP_NAME = cems-cponce-01` were created, and the generated `AZUREAPPSERVICE_*` secrets were deleted. A first save attempt failed ("role assignment already exists") and left identity `oidc-msi-b7cd`; it and its role assignment were deleted |
 | Hybrid release: CEMS Azure Deploy run URL, deployed commit, digest, smoke test | PENDING |
 | Schema head after deployment | PENDING (expected `20261210191726_EnforceCategoryNameUniqueness`) |
 | Runtime-user permission evidence (Step C) | 2026-12-11, `02-verify-runtime-user.sql` as the SQL administrator: roles `db_datareader`, `db_datawriter`; select/insert/update/delete = 1; create table, alter schema, manage users, db_owner = 0; schema head `20261210191726_EnforceCategoryNameUniqueness` (EF 10.0.16). The `cems_runtime` login was confirmed separately with `SELECT USER_NAME()` |
