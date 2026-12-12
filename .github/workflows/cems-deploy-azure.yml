@@ -1,0 +1,88 @@
+# CEMS Lesson 10: gated CI followed by OIDC deployment to Azure App Service (hybrid path).
+# Adapted from the lesson reference to this repository (net10.0, CampusEvents.slnx).
+# Requires GitHub -> Azure OIDC federation scoped to the main branch (configured in Deployment Center)
+# and these repository settings:
+#   secrets: AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID  (identifiers only, no client secret)
+#   variable: AZURE_WEBAPP_NAME  (the Web App resource name, not its URL)
+# This workflow deploys application files only. It never runs EF migrations and never receives a SQL
+# connection string; schema changes stay a separately reviewed operator step (docs/Operations-SOP.md).
+name: CEMS Azure Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One release at a time; a newer push waits rather than cancelling a deployment in progress.
+concurrency:
+  group: cems-azure-deploy
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    uses: ./.github/workflows/cems-ci.yml
+    permissions:
+      contents: read
+
+  deploy:
+    name: Deploy tested Release ZIP
+    needs: ci
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Download exactly the artifact produced by CI
+        uses: actions/download-artifact@v4
+        with:
+          name: cems-release-${{ github.sha }}
+          path: deploy_package
+
+      - name: Verify Release ZIP checksum
+        shell: bash
+        run: |
+          set -euo pipefail
+          expected=$(tr -d '\r\n\357\273\277' < deploy_package/cems-release.sha256)
+          actual=$(sha256sum deploy_package/cems-release.zip | cut -d ' ' -f 1)
+          echo "Expected: ${expected,,}"
+          echo "Actual:   $actual"
+          [[ "${expected,,}" == "$actual" ]]
+          echo "Release ZIP SHA-256: $actual" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Authenticate to Azure with OpenID Connect
+        uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Deploy the tested ZIP to Windows App Service
+        id: deploy
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ vars.AZURE_WEBAPP_NAME }}
+          package: ./deploy_package/cems-release.zip
+
+      - name: Verify live HTTPS catalog responds with the catalog page
+        shell: bash
+        env:
+          # The app's real default hostname as reported by App Service. New apps use a secure unique
+          # hostname (<name>-<hash>.<region>-01.azurewebsites.net), so the URL is not derived from the name.
+          WEBAPP_URL: ${{ steps.deploy.outputs.webapp-url }}
+        run: |
+          set -euo pipefail
+          base="${WEBAPP_URL%/}"
+          base="https://${base#*://}"
+          url="$base/Events"
+          # Allow for an app restart after deployment before the catalog answers.
+          curl --fail --show-error --silent --location \
+            --retry 8 --retry-delay 15 --retry-all-errors --max-time 60 \
+            "$url" --output catalog.html
+          grep -q "Upcoming Campus Events" catalog.html
+          echo "Live deployed URL: $base" >> "$GITHUB_STEP_SUMMARY"
+          echo "Deployed commit: $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"

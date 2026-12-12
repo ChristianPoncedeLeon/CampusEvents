@@ -1,6 +1,6 @@
-# Project 1 — CEMS traceability and acceptance evidence
+# CEMS Requirements Traceability Matrix (RTM) — Project 1 acceptance evidence
 
-Acceptance baseline: approved Project 1 SRS v1.4.0 (including CR-005), `AC-001`–`AC-013`. Operational controls that the SRS does not number are kept separately in [Production-Readiness.md](Production-Readiness.md).
+Acceptance baseline: approved Project 1 SRS v1.4.0 (including CR-005), `AC-001`–`AC-013`. Operational controls that the SRS does not number are kept separately in [Production-Readiness.md](docs/Production-Readiness.md).
 
 ## Requirement status legend
 
@@ -17,13 +17,13 @@ Pending procedures go in the verification/evidence field, and their observed res
 
 | Lesson | Record | Date / environment | Automated result at the time | Commit |
 | --- | --- | --- | --- | --- |
-| 1–2 | [traceability.md](traceability.md) | 2026-11-24, `.\SQLEXPRESS`, net10.0 | 25/25 | `0b4647b` (realigned on lesson-04) |
-| 3 | [lesson-03-traceability.md](lesson-03-traceability.md) | as recorded | as recorded | `2d59123` |
-| 4 | [lesson-04-traceability.md](lesson-04-traceability.md) | as recorded | as recorded | `0b4647b` |
-| 5 | [lesson-05-traceability.md](lesson-05-traceability.md) | 2026-12-10 | 36/36 | `02a3e4f` |
-| 6 | [lesson-06-traceability.md](lesson-06-traceability.md) | 2026-12-10 | 56/56 | `37f0265` |
-| 7 | [lesson-07-traceability.md](lesson-07-traceability.md) (includes the manual SQL lock-gate demo: Register waited 6.5 s behind a held `UPDLOCK, HOLDLOCK`, then succeeded; final 2 Registrations / Capacity 2) | 2026-12-10 | 69/69 | `61a9da6` |
-| 8 | [lesson-08-traceability.md](lesson-08-traceability.md) | 2026-12-10 | 90/90 | `975345a` |
+| 1–2 | [traceability.md](docs/traceability.md) | 2026-11-24, `.\SQLEXPRESS`, net10.0 | 25/25 | `0b4647b` (realigned on lesson-04) |
+| 3 | [lesson-03-traceability.md](docs/lesson-03-traceability.md) | as recorded | as recorded | `2d59123` |
+| 4 | [lesson-04-traceability.md](docs/lesson-04-traceability.md) | as recorded | as recorded | `0b4647b` |
+| 5 | [lesson-05-traceability.md](docs/lesson-05-traceability.md) | 2026-12-10 | 36/36 | `02a3e4f` |
+| 6 | [lesson-06-traceability.md](docs/lesson-06-traceability.md) | 2026-12-10 | 56/56 | `37f0265` |
+| 7 | [lesson-07-traceability.md](docs/lesson-07-traceability.md) (includes the manual SQL lock-gate demo: Register waited 6.5 s behind a held `UPDLOCK, HOLDLOCK`, then succeeded; final 2 Registrations / Capacity 2) | 2026-12-10 | 69/69 | `61a9da6` |
+| 8 | [lesson-08-traceability.md](docs/lesson-08-traceability.md) | 2026-12-10 | 90/90 | `975345a` |
 
 These files are kept unchanged. The Lesson 9 rows below are new records and do not replace them.
 
@@ -59,6 +59,42 @@ These files are kept unchanged. The Lesson 9 rows below are new records and do n
 
 Test-only support (`Lesson09TestSupport.cs`): a capturing logger sink, a remote-address startup filter that the test host installs to simulate separate client networks, and a fault controller under `/__test-only/fault`. None of these is part of the application.
 
+## Lesson 10 — deployment records
+
+Deployment paths selected: **manual** (first release) and **hybrid** (GitHub Actions CD). Automated IaC and the AI-agent path were not executed. Hosting: Azure App Service (Windows, .NET 10, Free F1) + Azure SQL Database (free offer). Procedure: [Operations-SOP](docs/Operations-SOP.md#azure-for-students-procedure-lesson-10).
+
+| Field | Value |
+| --- | --- |
+| Date | 2026-12-10 |
+| Branch / baseline | `lesson-10` from `main` at `a1adac2` (PR #1 merge). Baseline before changes: 109/109 passed (6 m 32 s) |
+| Automated result after Lesson 10 changes | **117 discovered / 117 executed / 117 passed / 0 failed / 0 skipped** (6 m 54 s; `.\SQLEXPRESS` via `CEMS_TEST_SQLSERVER`); build 0 warnings, 0 errors; 0 fixture databases left behind |
+| Local production rehearsal | Idempotent script, runtime-user permissions, `bootstrap-administrator` and a Production smoke test on a disposable database: see [Production-Readiness](docs/Production-Readiness.md#lesson-10--local-production-rehearsal-2026-12-10) |
+| Azure deployment | **NOT EXECUTED**: the student is enrolling in Azure for Students |
+
+### Lesson 10 automated additions (8 discovered cases)
+
+| Test (cases) | Boundary | Observed |
+| --- | --- | --- |
+| `FreshDatabase_CreatesRolesAndAdministrator_WhoCanSignInAndReachOversight` | Production Administrator bootstrap on an empty migrated database (Production environment host) | Roles Administrator + Organizer created. Account has exactly the Administrator role and the configured display name. The real login form → 302. `/Admin/Events` 200. One security event `Created`. No email or password in any log entry |
+| `SecondRun_IsIdempotent_AndNeverChangesTheExistingPassword` | Re-run safety | Row counts unchanged. The original password still valid; the second password rejected. Outcome `AlreadyAdministrator` |
+| `ExistingParticipant_IsPromoted_WithoutAPassword` | Promote an existing account | Administrator role added; display name kept; outcome `PromotedExisting` |
+| `MissingOrWeakSettings_FailClosed_AndWriteNothing` (4: no email, no password for a new account, too short, no upper-case) | Fail closed | Exit codes 2/2/1/1. **0 roles, 0 users, 0 memberships** (transaction rolled back). No success event. Password absent from logs |
+| `CommandIsRecognized_OnlyByItsExactName` | Command trigger | Exact name (case-insensitive) recognized among other arguments; empty and partial names ignored |
+
+### Deployed-URL acceptance (Lesson 10 Manual verification)
+
+| Scenario | Expected result | Observed evidence |
+| --- | --- | --- |
+| Public catalog and Details (`UC-001`) | HTTPS; eligible Events; preserved filters and 10/25/50 paging | NOT EXECUTED |
+| Account registration, login, logout (`UC-002`) | Participant account works; protected pages redirect | NOT EXECUTED |
+| Participant registration and cancellation (`UC-003`, `UC-004`) | Correct eligibility, capacity and persistence after refresh | NOT EXECUTED |
+| Organizer management and foreign ownership (`UC-005`, `UC-006`) | Authorized mutations; foreign roster refused; Organizer+Administrator read exception | NOT EXECUTED |
+| Administrator and dual-role workflows (`UC-007`, `UC-008`) | Organizer grant/remove; Category CRUD; cross-owner list, paging and cancellation preserving the owner | NOT EXECUTED |
+| Rejected mutation | No unauthorized or partial write | NOT EXECUTED |
+| Normal redeploy/restart | Persisted records remain; signed-in session survives (key ring) | NOT EXECUTED |
+| Runtime SQL authority | Required DML works; schema authority absent | NOT EXECUTED (local equivalent VERIFIED, see rehearsal) |
+| Recovery rehearsal | Azure SQL point-in-time restore to a separate database, or documented blocker | NOT EXECUTED |
+
 ## Requirement and acceptance records (Lesson 9)
 
 | Requirement / Reference | Implementation / Artifact | Verification / Evidence | Status | Notes |
@@ -90,4 +126,10 @@ Test-only support (`Lesson09TestSupport.cs`): a capturing logger sink, a remote-
 ## Not yet executed (owner: student unless stated)
 
 - Browser keyboard, focus and screen-reader-label pass. Two current desktop browsers with versions recorded. Laptop and mobile widths (`NFR-USA-*`, `NFR-ACC-*`, `NFR-COM-*`).
-- Lesson 10: host deployment, migration with the deployment principal, live smoke tests and host-dependent controls.
+- Lesson 10 Azure steps (SOP Steps A–G), in order:
+  1. Enroll in Azure for Students; record the region and budget.
+  2. Provision the resource group, free SQL database, firewall and Web App.
+  3. Apply the reviewed migration script; create the runtime user; bootstrap the Administrator.
+  4. Manual release, then Deployment Center OIDC and the first **CEMS Azure Deploy** run on `main`.
+  5. Live acceptance table above; host checks in [Production-Readiness](docs/Production-Readiness.md#lesson-10--azure-host-checks-to-record-on-the-live-url).
+  6. Add the live URL to `README.md`. `AC-012` stays PARTIAL until the deployed workflows are demonstrated.

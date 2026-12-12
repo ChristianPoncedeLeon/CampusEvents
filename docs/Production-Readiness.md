@@ -1,6 +1,6 @@
-# CEMS — Production-Readiness Register (Lesson 9)
+# CEMS — Production-Readiness Register (Lessons 9–10)
 
-This register records operating decisions and evidence that the SRS does not number. It sits **next to**, not inside, the SRS acceptance record in [Project1-Traceability.md](Project1-Traceability.md). No new SRS identifiers are invented here.
+This register records operating decisions and evidence that the SRS does not number. It sits **next to**, not inside, the SRS acceptance record in [RTM.md](../RTM.md). No new SRS identifiers are invented here.
 
 - **Control status values:** `VERIFIED`, `NOT VERIFIED`, `INCONCLUSIVE`, `NOT APPLICABLE`, `BLOCKED—HOST NOT SPECIFIED`, `BLOCKED—POLICY UNDECIDED`.
 - **Evidence context:** 2026-12-10, Windows 11 developer workstation, .NET SDK 10.0.402, `net10.0`, SQL Server 2025 Express (17.0.1165.4) at `.\SQLEXPRESS`.
@@ -19,7 +19,8 @@ This register records operating decisions and evidence that the SRS does not num
 | OPS-DATA | Data/privacy owner | Data inventory; security-event schema; negative-disclosure tests | Security events carry IDs only; rosters, emails and secrets absent; generic 500 page | VERIFIED (local) / BLOCKED—POLICY UNDECIDED (retention) | Retention and access periods for Registrations, logs and backups |
 | OPS-SUPPLY | Release maintainer | NuGet audit; package update; artifact digest | GHSA-47j5-f64q-w7xc (moderate) resolved by 10.0.16; audit clean; local tar SHA-256 recorded; CI run 48640031427 passed 109/109 and its ZIP digest was re-verified after download | VERIFIED | Failure gate demonstrated by run 48649994593: a failing test skipped publish and produced no release artifact |
 | OPS-RECOVERY | DBA / operations / security owner | COPY_ONLY backup → separate restore → read-backs; SOP; runbook; playbook tabletop | Restore matched source counts and migration head; integrity checks 0; CHECKDB clean; copies removed | VERIFIED (rehearsal) / BLOCKED—POLICY UNDECIDED (RPO/RTO, contacts) | Institution sets RPO/RTO and incident contacts |
-| OPS-TIME | Policy owner (institution) | `TimeProvider.GetLocalNow()`; server zone | Eligibility follows the injected clock's zone (UTC+09 test, exact start) | BLOCKED—POLICY UNDECIDED | Approve the campus time-zone ID and DST rule; Lesson 10 configures the host |
+| OPS-TIME | Policy owner (student, for the course) | `TimeProvider.GetLocalNow()`; App Service `WEBSITE_TIME_ZONE` | Eligibility follows the injected clock's zone (UTC+09 test, exact start). **Decided 2026-12-10:** `SA Western Standard Time` (Atlantic Standard Time, UTC−04, no DST) | NOT VERIFIED (decision made; host check pending) | Set `WEBSITE_TIME_ZONE` on the Web App; verify a displayed Event time and the exact-start refusal on the live URL |
+| OPS-BOOTSTRAP | Identity/security authority; deployment operator | `bootstrap-administrator` command (`Security/AdministratorBootstrap.cs`); `AdministratorBootstrapTests` | Fresh database → roles + Administrator, who can sign in and reach `/Admin/Events`. Re-run is idempotent and never changes a password. Missing/weak settings fail closed with nothing written. Logs hold the user id and outcome only | VERIFIED (tests) / NOT VERIFIED (host) | Run once against Azure SQL (SOP Step E) and record the outcome |
 
 ---
 
@@ -33,9 +34,11 @@ This register records operating decisions and evidence that the SRS does not num
 | `ASPNETCORE_ENVIRONMENT` | Launch profile = Development | Host configuration = `Production` | Enables `UseExceptionHandler` and HSTS, disables seeding |
 | `RateLimiting:AccountPost:*` | Defaults (5 / 60 s) | Application maintainer, via host configuration | Budget decision (OPS-ACCOUNT) |
 | `Logging:LogLevel:Microsoft.AspNetCore.HttpLogging.HttpLoggingMiddleware` | `Information` in `appsettings.Development.json` | Host operator decides (off by default, because `Microsoft.AspNetCore` is `Warning`) | Sink, access, retention (OPS-HTTP-LOG) |
-| Application time zone | Host local zone via `TimeProvider.System` | Policy owner | OPS-TIME: BLOCKED—POLICY UNDECIDED |
+| Application time zone | Host local zone via `TimeProvider.System` | App Service setting `WEBSITE_TIME_ZONE = SA Western Standard Time` (policy owner) | OPS-TIME decided; verify on the host |
+| `AdministratorBootstrap:Email` / `:Password` / `:DisplayName` | Not used | Operator's shell session only, for the one-time `bootstrap-administrator` run (SOP Step E); **never** in App Service settings or GitHub | Removed from the session right after the run |
+| Azure OIDC identifiers (`AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`) and `AZURE_WEBAPP_NAME` | Not used | GitHub repository secrets/variable created with Deployment Center. Identifiers, not passwords; no client secret or publish profile exists | Federated credential limited to `main`; role scoped to the Web App |
 | Identity application cookie | Identity defaults + `LoginPath` / `AccessDeniedPath` | Application owner | `HttpOnly` (default), `SameSite=Lax` (default), `Secure` behind HTTPS, 14-day sliding expiration (default; review), 30-min security-stamp validation |
-| Data Protection key ring | `%LOCALAPPDATA%\ASP.NET\DataProtection-Keys` (user profile, persistent) | Host security owner: persistent, protected, shared if more than one instance | Survives restart; key encryption at rest; backup/rotation |
+| Data Protection key ring | `%LOCALAPPDATA%\ASP.NET\DataProtection-Keys` (user profile, persistent) | App Service (Windows) stores it automatically in `%HOME%\ASP.NET\DataProtection-Keys`: persistent shared storage that survives restarts and redeploys (F1 has a single instance) | Verify that a signed-in session survives a restart on the host |
 | TLS, proxy, ports, SQL network | Kestrel on localhost | Infrastructure operator | HTTPS only externally; no forwarded headers configured, so add `UseForwardedHeaders` with **known proxies only** if the host terminates TLS upstream; SQL reachable only from the app |
 
 **Secret review (2026-12-10).**
@@ -151,7 +154,7 @@ Evidence: `SecurityEvents_RecordBoundedServerResolvedMetadata_WithoutRosterOrSec
 | Finding before | `Microsoft.AspNetCore.Identity.EntityFrameworkCore` 10.0.13 and transitive `Microsoft.Extensions.Identity.Core` 10.0.13: **GHSA-47j5-f64q-w7xc / CVE-2026-136581, moderate, ASP.NET Core denial of service**, affected `>= 10.0.0, < 10.0.16` (build warning NU1902 since Lesson 4) |
 | Decision | Patch within the same 10.0 line. `Microsoft.AspNetCore.Identity.EntityFrameworkCore`, `Microsoft.EntityFrameworkCore.SqlServer`, `Microsoft.EntityFrameworkCore.Design` and test `Microsoft.AspNetCore.Mvc.Testing` go 10.0.13 → 10.0.16; local tool `dotnet-ef` → 10.0.16. The Lesson 4 direct pin `System.Security.Cryptography.Pkcs` 9.0.21 was removed: EF Core SqlServer 10.0.16 now requires Pkcs ≥ 10.0.13 (the pin caused NU1605), and it resolves to 10.0.13 |
 | Finding after | `dotnet list <project> package --vulnerable --include-transitive`: "no vulnerable packages" for both projects; build 0 warnings |
-| Re-test | Full suite after the upgrade (see Project1-Traceability, AC-010) |
+| Re-test | Full suite after the upgrade (see RTM.md, AC-010) |
 | Not upgraded (reviewed) | 11.0.x packages (major line change, not required); `Microsoft.NET.Test.Sdk` 17.14.2 / `xunit.runner.visualstudio` 3.1.5 (patch updates, no advisory; deferred to avoid churn). Next review: Lesson 10 pre-deployment |
 | Tracked release inputs | `git ls-files`: no secrets, dumps, publish output or exports; `artifacts/` and `publish/` are ignored |
 | Local artifact | `dotnet publish -c Release` → `artifacts/CampusEvents-Release` (67 files) → `tar` → `artifacts/CampusEvents-Release.tar`, 83,912,192 bytes, **SHA-256 `d89fff7550bcc70487a1df4ba3b2b3f97a576bcbbe9bc01c0f4df27351f021d3`** (`certutil -hashfile … SHA256`). Built from the Lesson 9 working tree whose code is committed as "Lesson 09: Implemented and Verified"; the commit adds only documentation beyond the published code. A first publish (digest `8fb09d61…`) was superseded after the static-asset fix below. The publish output includes `appsettings.Development.json` (logging levels only, no secrets); it is inert under `Production` |
@@ -215,6 +218,11 @@ Limitation: the Development data set is small. A real rehearsal uses the host's 
 - Existing Lesson 6–8 tests cover the exact-start boundary in the UTC−04 test zone.
 - In production `TimeProvider.System` uses the **server's** zone, so the campus time-zone ID and DST rule (ambiguous and missing local hours) must be approved and then configured or converted explicitly.
 - Until approved: **BLOCKED—POLICY UNDECIDED**. No institutional zone is invented. Security events use UTC (`OccurredAtUtc`).
+- **Lesson 10 decision (2026-12-10).** The student, acting as policy owner for the course, chose **Atlantic Standard Time**, Windows ID `SA Western Standard Time` (UTC−04 all year).
+  - Puerto Rico observes no daylight saving, so there are no ambiguous or missing local hours.
+  - The offset matches the UTC−04 zone the automated tests already use.
+  - App Service on Windows runs in UTC unless `WEBSITE_TIME_ZONE` is set, so the setting is mandatory (SOP Step D).
+  - Status stays **NOT VERIFIED** until the live check is recorded: a displayed time and the exact-start refusal on the deployed URL.
 
 ## Readiness decision (Lesson 9 handoff)
 
@@ -234,3 +242,36 @@ Limitation: the Development data set is small. A real rehearsal uses the host's 
 - time-zone policy (OPS-TIME).
 
 `AC-012` remains PARTIAL.
+
+## Lesson 10 — Azure host checks (to record on the live URL)
+
+These controls depend on the real host and cannot be proven locally. Each row stays **NOT VERIFIED** until it is observed on the Web App's default domain (`https://<web-app>-<hash>.<region>-01.azurewebsites.net`).
+
+| Control | Host check | Expected | Status |
+| --- | --- | --- | --- |
+| OPS-SECRETS (TLS) | HTTP request to the site; response headers | HTTP → HTTPS redirect (HTTPS Only); `Strict-Transport-Security` present; Identity cookie `Secure; HttpOnly; SameSite=Lax` | NOT VERIFIED |
+| OPS-SECRETS (proxy) | Sign in and post a form | No redirect loop; antiforgery succeeds. App Service on Windows runs in-process behind IIS, which reports the original HTTPS scheme, so no `UseForwardedHeaders` is added | NOT VERIFIED |
+| OPS-ACCOUNT (client address) | Six quick bad logins from one browser, then one from a second network (phone hotspot) | The 6th from the first network is 429; the second network is not throttled. If both are throttled, the app sees a shared proxy address, and the limiter must be revisited before grading | NOT VERIFIED |
+| OPS-SECRETS (key ring) | Sign in, restart the Web App, refresh | Still signed in | NOT VERIFIED |
+| OPS-PRIV | `deploy/sql/02-verify-runtime-user.sql` | Runtime user DML only; schema authority absent; app works under it | NOT VERIFIED |
+| OPS-HTTP-LOG | App Service **Log stream** (temporary, filesystem application logging, turned off after the check) | Metadata-only entries; no connection string, password, cookie or email | NOT VERIFIED |
+| OPS-TIME | Event Details time and an exact-start attempt | Times in AST (UTC−04) | NOT VERIFIED |
+| OPS-BOOTSTRAP | SOP Step E exit code | `0` and outcome `Created` | NOT VERIFIED |
+| SQL network | SQL server **Networking** | Only the Web App outbound IPs (+ a temporary operator IP, removed afterwards); "Allow Azure services" off | NOT VERIFIED |
+| Cost | Cost Management after 24 h | $0.00 for F1 and the free SQL database | NOT VERIFIED |
+
+## Lesson 10 — local production rehearsal (2026-12-10)
+
+The same steps the Azure procedure uses (SOP Steps B, C and E), rehearsed on a disposable database `CemsL10Rehearsal` on `.\SQLEXPRESS`. The database was dropped afterwards; the Development database is unchanged (5 Events).
+
+| Step | Observation |
+| --- | --- |
+| Generate idempotent script (`dotnet ef migrations script --idempotent`, release commit) | 437 lines, 4 migrations, 11 tables. No `DROP TABLE`, no seed rows. The single `DROP CONSTRAINT` is EF's default-constraint removal before `ALTER COLUMN [Categories].[Name]` |
+| Apply with `sqlcmd -b` **without** `-I` | **Failed** (`Msg 1934`, `QUOTED_IDENTIFIER`) at the filtered unique index. Only the first migration had committed (each migration is its own transaction). The SOP was corrected to require `-I` and to avoid the portal Query editor (`GO` separators) |
+| Apply with `sqlcmd -b -I` on a fresh database, twice | Run 1: exit 0, 0 errors, 4 history rows, 11 tables, 0 roles/users/Categories/Events. Run 2: exit 0, 0 errors, no change (idempotent) |
+| Runtime user (`WITHOUT LOGIN` locally, because this instance accepts Windows authentication only) + `deploy/sql/02-verify-runtime-user.sql` | Roles `db_datareader`, `db_datawriter`. SELECT/INSERT/UPDATE/DELETE = 1; CREATE TABLE, ALTER SCHEMA, ALTER ANY USER, db_owner = 0. Head `20261210191726_EnforceCategoryNameUniqueness` (10.0.16) |
+| `01-create-runtime-user.sql` guard, run in `master` | Refused with `Msg 50001 Wrong database` |
+| Published Release `bootstrap-administrator`, Production | Email missing → exit 2. Weak password → exit 1, nothing written. Valid → exit 0, `Created`. Re-run → exit 0, `AlreadyAdministrator`. Output contained the user id and outcome only (email and password: 0 occurrences) |
+| Published Release served in Production (Kestrel, local) | `/Events` 200 with the catalog heading and **no** sample Events (no seeding outside Development). Administrator login 302 → `/Events`. `/Admin/Events` 200, `/AdminUsers` 200. Anonymous `/Admin/Events` 302 → login. Missing Event 404 |
+
+**Limitation.** Locally, the app ran under Windows authentication, not under a SQL-authenticated `cems_runtime` login, so "the app works under the runtime user" is proven on Azure (SOP Step C/D), not here.
